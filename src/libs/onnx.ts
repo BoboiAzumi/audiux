@@ -1,12 +1,11 @@
 import * as ort from "onnxruntime-web"
-import { MODEL_URL } from "../utils/constants";
 
-export async function createSession() {
+export async function createSession(modelData: Uint8Array) {
     ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 1);
     ort.env.wasm.proxy = import.meta.env.ORT_PROXY ?? true;
 
     return ort.InferenceSession.create(
-        MODEL_URL,
+        modelData,
         {
             executionProviders: ["wasm", "webgpu", "cpu"]
         }

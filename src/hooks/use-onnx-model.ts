@@ -40,9 +40,9 @@ function loadModelSession(): Promise<ort.InferenceSession> {
   if (!sessionPromise) {
     setStatus({ stage: 'downloading', loaded: 0, total: 0, fromCache: false })
     sessionPromise = loadModelBytes(MODEL_URL, setStatus)
-      .then(() => {
+      .then((bytes) => {
         setStatus({ stage: 'initializing' })
-        return createSession()
+        return createSession(bytes)
       })
       .then((session) => {
         setStatus({ stage: 'ready' })
