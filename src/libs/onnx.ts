@@ -7,7 +7,7 @@ export async function createSession(modelData: Uint8Array) {
     return ort.InferenceSession.create(
         modelData,
         {
-            executionProviders: ["wasm", "webgpu", "cpu"]
+            executionProviders: ["webgpu", "webgl", "wasm", "cpu"]
         }
     )
 }
