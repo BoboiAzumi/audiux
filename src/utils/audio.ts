@@ -22,7 +22,7 @@ export function downloadWav(name: string, [L, R]: [Float32Array, Float32Array]) 
 
     const buf = new ArrayBuffer(44 + n * 4);
     const v = new DataView(buf);
-    const tag = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    const tag = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
 
     tag(0, "RIFF"); v.setUint32(4, 36 + n * 4, true);
     tag(8, "WAVE"); tag(12, "fmt ");

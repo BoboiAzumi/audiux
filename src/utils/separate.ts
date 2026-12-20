@@ -6,7 +6,7 @@ import { istftChannel, stftCAC } from "./dsp";
 import { FB, MUSIC_IDX, SEG, SPEC_SIZE, STRIDE, T, TIME_SIZE, VOCAL_IDX } from "./constants";
 import * as ort from "onnxruntime-web";
 
-export async function separate(session, [L, R], onProgress: (progress: number) => {}) {
+export async function separate(session: ort.InferenceSession, [L, R]: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>], onProgress: (progress: number) => {}) {
     const N = L.length;
     const { mean, std } = normalize(L, R);
     const weight = makeWeight();
