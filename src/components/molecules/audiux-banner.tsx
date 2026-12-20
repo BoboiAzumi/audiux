@@ -16,7 +16,7 @@ export function AudiuxBanner() {
         </div>
         <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-neutral-600 sm:text-lg">
           Pisahkan vokal dan instrumen musik dari file audio secara langsung di
-          browser Anda, cepat dan tetap menjaga privasi.
+          browser Anda, cepat (*tergantung spek komputer :D) dan tetap menjaga privasi.
         </p>
       </div>
     </header>
