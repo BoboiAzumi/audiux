@@ -1,10 +1,11 @@
 import { useAudioSeparator } from '../../hooks/use-audio-separator'
 import { useOnnxModel } from '../../hooks/use-onnx-model'
+import { ModelDownloadStatus } from '../molecules/model-download-status'
 import { AudioUploadCard } from './audio-upload-card'
 import { SeparatedResultCard } from './separated-result-card'
 
 export function AudioWorkspace() {
-  const { isModelReady, modelError, getSession } = useOnnxModel()
+  const { isModelReady, modelError, modelStatus, getSession } = useOnnxModel()
   const {
     stage,
     progress,
@@ -20,13 +21,16 @@ export function AudioWorkspace() {
   }
 
   return (
-    <AudioUploadCard
-      stage={stage}
-      progress={progress}
-      isProcessing={isProcessing}
-      errorMessage={error || modelError}
-      onProcess={(file) => void separateAudio(file)}
-      onResetError={reset}
-    />
+    <>
+      <ModelDownloadStatus status={modelStatus} />
+      <AudioUploadCard
+        stage={stage}
+        progress={progress}
+        isProcessing={isProcessing}
+        errorMessage={error || modelError}
+        onProcess={(file) => void separateAudio(file)}
+        onResetError={reset}
+      />
+    </>
   )
 }
