@@ -20,60 +20,62 @@ export type WorkerResponse =
 
 let session: ort.InferenceSession | null = null;
 
-self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-    const msg = event.data
+if (self.name !== 'em-pthread' && self.name !== 'ort-wasm-proxy-worker') {
+    self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
+        const msg = event.data
 
-    if (msg.type == 'init') {
-        if (!session) {
+        if (msg.type == 'init') {
+            if (!session) {
+                try {
+                    session = await createSession(msg.modelBytes);
+                    postMessage({ type: 'init-done' });
+                }
+                catch (e) {
+                    postMessage({
+                        type: 'init-error',
+                        message: e instanceof Error ? e.message : 'Unexpected errors'
+                    });
+                }
+                return;
+            }
+            postMessage({
+                type: 'init-error',
+                message: 'session sudah diinisialisasi'
+            });
+            return;
+        }
+
+        if (msg.type == 'separate' && session) {
             try {
-                session = await createSession(msg.modelBytes);
-                postMessage({ type: 'init-done' });
+                const out = await separate(session, [msg.left, msg.right], (progress: number) => {
+                    postMessage({
+                        type: 'progress',
+                        id: msg.id,
+                        value: progress
+                    })
+                })
+
+                const vL = out.vocals[0];
+                const vR = out.vocals[1];
+                const mL = out.music[0];
+                const mR = out.music[1];
+
+                postMessage({
+                    type: 'done',
+                    id: msg.id,
+                    vocals: [vL, vR],
+                    music: [mL, mR]
+                }, {
+                    transfer: [vL.buffer, vR.buffer, mL.buffer, mR.buffer]
+                })
             }
             catch (e) {
                 postMessage({
-                    type: 'init-error',
-                    message: e instanceof Error ? e.message : 'Unexpected errors'
-                });
-            }
-            return;
-        }
-        postMessage({
-            type: 'init-error',
-            message: 'session sudah diinisialisasi'
-        });
-        return;
-    }
-
-    if (msg.type == 'separate' && session) {
-        try {
-            const out = await separate(session, [msg.left, msg.right], (progress: number) => {
-                postMessage({
-                    type: 'progress',
+                    type: 'error',
                     id: msg.id,
-                    value: progress
+                    message: e instanceof Error ? e.message : "Unexpected error"
                 })
-            })
-
-            const vL = out.vocals[0];
-            const vR = out.vocals[1];
-            const mL = out.music[0];
-            const mR = out.music[1];
-
-            postMessage({
-                type: 'done',
-                id: msg.id,
-                vocals: [vL, vR],
-                music: [mL, mR]
-            }, {
-                transfer: [vL.buffer, vR.buffer, mL.buffer, mR.buffer]
-            })
+            }
         }
-        catch (e) {
-            postMessage({
-                type: 'error',
-                id: msg.id,
-                message: e instanceof Error ? e.message : "Unexpected error"
-            })
-        }
-    }
+    })
 }
