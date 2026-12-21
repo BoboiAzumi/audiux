@@ -52,18 +52,38 @@ function loadModelWorker(): Promise<Worker> {
 
         const worker = workerInstance;
         return new Promise<Worker>((resolve, reject) => {
+          const cleanup = () => {
+            worker.removeEventListener('message', handleMessage)
+            worker.removeEventListener('error', handleError)
+            worker.removeEventListener('messageerror', handleMessageError)
+          }
+
           const handleMessage = (event: MessageEvent<WorkerResponse>) => {
             if (event.data.type === "init-done") {
-              worker.removeEventListener('message', handleMessage)
+              cleanup()
               setStatus({ stage: 'ready' })
               resolve(worker);
             } else if (event.data.type === 'init-error') {
-              worker.removeEventListener('message', handleMessage)
+              cleanup()
               reject(new Error(event.data.message))
             }
           }
 
+          const handleError = (event: ErrorEvent) => {
+            cleanup()
+            workerInstance?.terminate()
+            workerInstance = null
+            reject(new Error(event.message || 'Worker gagal dimuat'))
+          }
+
+          const handleMessageError = () => {
+            cleanup()
+            reject(new Error('Gagal menerima pesan dari worker'))
+          }
+
           worker.addEventListener('message', handleMessage);
+          worker.addEventListener('error', handleError);
+          worker.addEventListener('messageerror', handleMessageError);
           worker.postMessage({ type: 'init', modelBytes: bytes }, [bytes.buffer])
         });
       })
