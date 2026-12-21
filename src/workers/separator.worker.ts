@@ -44,7 +44,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         return;
     }
 
-    if (msg.type == 'separate') {
+    if (msg.type == 'separate' && session) {
         try {
             const out = await separate(session, [msg.left, msg.right], (progress: number) => {
                 postMessage({
