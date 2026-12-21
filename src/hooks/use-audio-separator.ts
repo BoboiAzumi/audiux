@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import type * as ort from 'onnxruntime-web'
 import { decodeFile } from '../utils/audio'
-import { separate } from '../utils/separate'
+import type { WorkerResponse } from '../workers/separator.worker'
 import { useWavPreview } from './use-wav-preview'
 import type { StemTrackData } from './use-wav-preview'
 
@@ -19,7 +18,7 @@ function nextFrame(): Promise<void> {
 }
 
 export function useAudioSeparator(
-  getSession: () => Promise<ort.InferenceSession>,
+  getWorker: () => Promise<Worker>,
   isModelReady: boolean,
 ) {
   const runIdRef = useRef(0)
@@ -51,7 +50,7 @@ export function useAudioSeparator(
         setStage('waiting-model')
         await nextFrame()
       }
-      const session = await getSession()
+      const worker = await getWorker()
       if (runIdRef.current !== runId) return
 
       setStage('decoding')
@@ -59,11 +58,32 @@ export function useAudioSeparator(
       const [left, right] = await decodeFile(file)
       if (runIdRef.current !== runId) return
 
+      const rightCopy = left.buffer === right.buffer ? right.slice() : right
+
       setStage('separating')
       await nextFrame()
-      const out = await separate(session, [left, right], (val: number) => {
-        if (runIdRef.current === runId) setProgress(val)
-        return val
+      const out = await new Promise<{
+        vocals: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]
+        music: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]
+      }>((resolve, reject) => {
+        const handleMessage = (event: MessageEvent<WorkerResponse>) => {
+          const msg = event.data
+          if (msg.type === 'progress' && msg.id === runId) {
+            if (runIdRef.current === runId) setProgress(msg.value)
+          } else if (msg.type === 'done' && msg.id === runId) {
+            worker.removeEventListener('message', handleMessage)
+            resolve({ vocals: msg.vocals, music: msg.music })
+          } else if (msg.type === 'error' && msg.id === runId) {
+            worker.removeEventListener('message', handleMessage)
+            reject(new Error(msg.message))
+          }
+        }
+
+        worker.addEventListener('message', handleMessage)
+        worker.postMessage(
+          { type: 'separate', id: runId, left, right: rightCopy },
+          [left.buffer, rightCopy.buffer],
+        )
       })
       if (runIdRef.current !== runId) return
 

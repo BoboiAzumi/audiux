@@ -1,8 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type * as ort from 'onnxruntime-web'
-import { createSession } from '../libs/onnx'
 import { MODEL_URL } from '../utils/constants'
 import { loadModelBytes } from './model-cache'
+import type { WorkerResponse } from '../workers/separator.worker'
 
 export type ModelStage = 'downloading' | 'initializing' | 'ready' | 'error'
 
@@ -19,7 +18,9 @@ let status: ModelStatus = {
   total: 0,
   fromCache: false,
 }
-let sessionPromise: Promise<ort.InferenceSession> | null = null
+let workerPromise: Promise<Worker> | null = null;
+let workerInstance: Worker | null = null;
+
 const listeners = new Set<() => void>()
 
 function setStatus(next: Partial<ModelStatus>) {
@@ -36,25 +37,43 @@ function getStatus() {
   return status
 }
 
-function loadModelSession(): Promise<ort.InferenceSession> {
-  if (!sessionPromise) {
+function loadModelWorker(): Promise<Worker> {
+  if (!workerPromise) {
     setStatus({ stage: 'downloading', loaded: 0, total: 0, fromCache: false })
-    sessionPromise = loadModelBytes(MODEL_URL, setStatus)
+    workerPromise = loadModelBytes(MODEL_URL, setStatus)
       .then((bytes) => {
         setStatus({ stage: 'initializing' })
-        return createSession(bytes)
-      })
-      .then((session) => {
-        setStatus({ stage: 'ready' })
-        return session
+        if (!workerInstance) {
+          workerInstance = new Worker(
+            new URL('../workers/separator.worker.ts', import.meta.url),
+            { type: "module" }
+          );
+        }
+
+        const worker = workerInstance;
+        return new Promise<Worker>((resolve, reject) => {
+          const handleMessage = (event: MessageEvent<WorkerResponse>) => {
+            if (event.data.type === "init-done") {
+              worker.removeEventListener('message', handleMessage)
+              setStatus({ stage: 'ready' })
+              resolve(worker);
+            } else if (event.data.type === 'init-error') {
+              worker.removeEventListener('message', handleMessage)
+              reject(new Error(event.data.message))
+            }
+          }
+
+          worker.addEventListener('message', handleMessage);
+          worker.postMessage({ type: 'init', modelBytes: bytes }, [bytes.buffer])
+        });
       })
       .catch((err) => {
-        sessionPromise = null
+        workerPromise = null
         setStatus({ stage: 'error' })
         throw err
       })
   }
-  return sessionPromise
+  return workerPromise
 }
 
 export function useOnnxModel() {
@@ -64,7 +83,7 @@ export function useOnnxModel() {
   useEffect(() => {
     let isMounted = true
 
-    loadModelSession().catch((err) => {
+    loadModelWorker().catch((err) => {
       if (!isMounted) return
       const message =
         err instanceof Error && err.message
@@ -78,15 +97,15 @@ export function useOnnxModel() {
     }
   }, [])
 
-  function getSession(): Promise<ort.InferenceSession> {
+  function getWorker(): Promise<Worker> {
     setModelError('')
-    return loadModelSession()
+    return loadModelWorker()
   }
 
   return {
     isModelReady: modelStatus.stage === 'ready',
     modelError,
     modelStatus,
-    getSession,
+    getWorker,
   }
 }

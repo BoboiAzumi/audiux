@@ -1,8 +1,9 @@
 export const SR = 44100;
-export const SEG = SR * 7.8;
 export const NFFT = 4096;
 export const HOP = 1024;
+
 export const FB = NFFT / 2;
+export const SEG = SR * 7.8;
 export const T = Math.ceil(SEG / HOP);
 
 export const SOURCES = ["drums", "bass", "other", "vocals"];
