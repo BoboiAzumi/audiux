@@ -1,6 +1,6 @@
 export function AudiuxBanner() {
   return (
-    <header className="w-full pt-20 pb-10">
+    <header className="w-full pt-10 pb-10">
       <div className="mx-auto max-w-2xl px-6 text-center">
         <div className="flex items-center justify-center gap-3">
           <img
